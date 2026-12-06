@@ -48,22 +48,43 @@ class AccountingWorkflowTest extends TestCase
         $this->assertSame(1, OrderPayment::query()->where('order_id', $order->id)->count());
     }
 
-    public function test_cash_payment_is_rejected_without_an_open_session(): void
+    public function test_cash_payment_and_expense_succeed_without_an_open_session(): void
     {
         $owner = User::factory()->create(['is_admin' => true, 'admin_role' => 'owner']);
         $order = $this->createOrder('25.00');
 
         $this->actingAs($owner)
-            ->from(route('admin.accounting.index'))
+            ->from(route('admin.orders.show', $order))
             ->post(route('admin.orders.payments.store', $order), [
                 'amount' => '25.00',
                 'method' => 'cash',
             ])
-            ->assertRedirect(route('admin.accounting.index'))
-            ->assertSessionHasErrors('cash_session');
+            ->assertRedirect(route('admin.orders.show', $order))
+            ->assertSessionHasNoErrors();
 
-        $this->assertSame('unpaid', $order->refresh()->payment_status);
-        $this->assertDatabaseCount('order_payments', 0);
+        $this->actingAs($owner)
+            ->from(route('admin.accounting.index'))
+            ->post(route('admin.accounting.expenses.store'), [
+                'expense_date' => now()->toDateString(),
+                'amount' => '15.00',
+                'payment_method' => 'cash',
+                'vendor' => 'Tea supplier',
+            ])
+            ->assertRedirect(route('admin.accounting.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('paid', $order->refresh()->payment_status);
+        $this->assertDatabaseCount('order_payments', 1);
+        $this->assertDatabaseHas('order_payments', [
+            'order_id' => $order->id,
+            'method' => 'cash',
+            'amount' => '25.00',
+        ]);
+        $this->assertDatabaseHas('expenses', [
+            'payment_method' => 'cash',
+            'amount' => '15.00',
+            'vendor' => 'Tea supplier',
+        ]);
         $this->assertDatabaseCount('cash_transactions', 0);
     }
 

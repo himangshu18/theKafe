@@ -2,17 +2,41 @@
 
 namespace App\Models;
 
+use App\Services\GalleryImageService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 
 class MenuItem extends Model
 {
     use SoftDeletes;
+
+    /**
+     * @var array<string, array{label: string, short: string, bg: string, text: string}>
+     */
+    public const FOOD_TYPES = [
+        'veg' => [
+            'label' => 'Vegetarian',
+            'short' => 'VEG',
+            'bg' => '#DCFCE7',
+            'text' => '#15803D',
+        ],
+        'non_veg' => [
+            'label' => 'Non-Vegetarian',
+            'short' => 'NON-VEG',
+            'bg' => '#FEE2E2',
+            'text' => '#B91C1C',
+        ],
+        'egg' => [
+            'label' => 'Egg',
+            'short' => 'EGG',
+            'bg' => '#FEF3C7',
+            'text' => '#B45309',
+        ],
+    ];
 
     protected $fillable = [
         'menu_category_id',
@@ -85,7 +109,40 @@ class MenuItem extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($imagePath);
+        return asset('storage/'.ltrim($imagePath, '/'));
+    }
+
+    /**
+     * @return array{
+     *     fallback: string,
+     *     srcset: ?string,
+     *     webp_srcset: ?string,
+     *     avif_srcset: ?string,
+     *     width: ?int,
+     *     height: ?int
+     * }
+     */
+    public function pictureSources(): array
+    {
+        $imagePath = $this->relationLoaded('images')
+            ? $this->images->first()?->image_path ?? $this->image_path
+            : $this->image_path;
+
+        return app(GalleryImageService::class)->resolvePictureData($imagePath);
+    }
+
+    public static function normalizeFoodType(?string $foodType): string
+    {
+        return match (strtolower((string) $foodType)) {
+            'non_veg', 'non-veg', 'nonveg', 'chicken', 'meat', 'fish', 'mutton' => 'non_veg',
+            'egg' => 'egg',
+            default => 'veg',
+        };
+    }
+
+    public function normalizedFoodType(): string
+    {
+        return self::normalizeFoodType($this->food_type);
     }
 
     public function isAvailableAt(?Carbon $dateTime = null): bool

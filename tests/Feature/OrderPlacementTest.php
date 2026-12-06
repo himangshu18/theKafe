@@ -182,6 +182,43 @@ class OrderPlacementTest extends TestCase
             ->assertDontSee('WhatsApp');
     }
 
+    public function test_order_and_booking_enforce_ten_digit_indian_mobile_numbers(): void
+    {
+        $item = $this->createMenuItem('Masala Chai', '30.00');
+
+        foreach (['1234567890', '987654321', '98765432100', 'abcde12345'] as $invalidPhone) {
+            $this->from(route('order.index'))
+                ->post(route('order.store'), [
+                    'customer_name' => 'Test User',
+                    'customer_phone' => $invalidPhone,
+                    'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+                ])
+                ->assertRedirect(route('order.index'))
+                ->assertSessionHasErrors('customer_phone');
+
+            $this->from(route('booking.create'))
+                ->post(route('booking.store'), [
+                    'customer_name' => 'Test User',
+                    'customer_phone' => $invalidPhone,
+                    'party_type' => 'birthday',
+                    'event_date' => today()->toDateString(),
+                    'event_time' => '18:00',
+                    'guest_count' => 10,
+                ])
+                ->assertRedirect(route('booking.create'))
+                ->assertSessionHasErrors('customer_phone');
+        }
+
+        $this->post(route('order.store'), [
+            'customer_name' => 'Test User',
+            'customer_phone' => '+91 98765-43210',
+            'idempotency_key' => str_repeat('z', 64),
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('9876543210', Order::query()->latest('id')->value('customer_phone'));
+    }
+
     private function createMenuItem(string $name, string $price, bool $isAvailable = true): MenuItem
     {
         $category = MenuCategory::create([

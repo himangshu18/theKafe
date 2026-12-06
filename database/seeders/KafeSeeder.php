@@ -3,10 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Combo;
+use App\Models\GalleryPhoto;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\User;
+use App\Services\GalleryImageService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class KafeSeeder extends Seeder
@@ -281,6 +284,110 @@ class KafeSeeder extends Seeder
         foreach ($comboOffers as [$name, $price, $groups]) {
             $this->seedCombo($items, $name, $price, 'offer', $groups);
         }
+
+        $this->seedAuthenticAssets($items);
+    }
+
+    /**
+     * @param  array<string, MenuItem>  $items
+     */
+    private function seedAuthenticAssets(array $items): void
+    {
+        $imageService = app(GalleryImageService::class);
+
+        $momoSource = public_path('images/cafe-momo.jpeg');
+        if (isset($items['Steamed Momo']) && is_file($momoSource)) {
+            $momoTargetRelative = 'menu/the-kafe-steamed-momos.jpg';
+            $disk = Storage::disk('public');
+            $rawBytes = file_get_contents($momoSource);
+            if ($rawBytes !== false && (! $disk->exists($momoTargetRelative) || md5((string) $disk->get($momoTargetRelative)) !== md5($rawBytes))) {
+                $disk->put($momoTargetRelative, $rawBytes);
+            }
+            $imageService->generateDerivativesForStoragePath($momoTargetRelative);
+
+            if ($items['Steamed Momo']->image_path !== $momoTargetRelative) {
+                $items['Steamed Momo']->update(['image_path' => $momoTargetRelative]);
+            }
+        }
+
+        $galleryItems = [
+            [
+                'source' => 'images/cafe-1.jpeg',
+                'target' => 'images/gallery/the-kafe-storefront-night.jpg',
+                'title' => 'The Kafé Storefront at Night',
+                'category' => 'Storefront',
+                'caption' => 'Illuminated pink signage, warm hanging lanterns, and our welcoming Jakhalabandha entrance after sunset.',
+                'alt_text' => 'The Kafé storefront at night in Jakhalabandha showing illuminated pink signage with coffee cup emblem, menu highlights, and warm entrance lights',
+                'sort_order' => 1,
+            ],
+            [
+                'source' => 'images/cafe-111.jpeg',
+                'target' => 'images/gallery/the-kafe-neon-logo-mascot.jpg',
+                'title' => 'Brewing Joy · Neon Branding Wall',
+                'category' => 'Storefront',
+                'caption' => 'Our glowing neon coffee logo wall inside the café with our resident golden retriever.',
+                'alt_text' => 'Glowing neon sign reading Brewing Joy The Kafé Serving Memories on a dark wood counter wall beside a golden retriever dog',
+                'sort_order' => 2,
+            ],
+            [
+                'source' => 'images/cafe-123.jpeg',
+                'target' => 'images/gallery/the-kafe-pink-seating-interior.jpg',
+                'title' => 'Pink-Hued Dining & Bar Seating',
+                'category' => 'Interior',
+                'caption' => 'Sunburst wall sconces, pink-framed bar counter seating, wooden dining tables, and bright café chairs.',
+                'alt_text' => 'Inside The Kafé showing pink accent walls, black barstools, wooden tables, white perforated chairs, and floral window decor',
+                'sort_order' => 3,
+            ],
+            [
+                'source' => 'images/cafe-444.jpeg',
+                'target' => 'images/gallery/the-kafe-pink-wall-bougainvillea.jpg',
+                'title' => 'Signature Pink Wall & Blooms',
+                'category' => 'Decor',
+                'caption' => 'Our signature pink brick accent wall with a lit shuttered flower window box and flowering indoor blossoms.',
+                'alt_text' => 'Pink textured brick interior wall at The Kafé decorated with a white window flower box, mirror, and tall pink-and-white bougainvillea tree',
+                'sort_order' => 4,
+            ],
+            [
+                'source' => 'images/cafe-333.jpeg',
+                'target' => 'images/gallery/the-kafe-floral-window-table.jpg',
+                'title' => 'Cosy Floral Window Table',
+                'category' => 'Ambience',
+                'caption' => 'Natural wood dining table with pastel rose centrepiece overlooking our pink sheer curtains.',
+                'alt_text' => 'Wooden window-side café table at The Kafé topped with pink roses in a frosted vase, patterned table runner, and pink curtains',
+                'sort_order' => 5,
+            ],
+            [
+                'source' => 'images/cafe-22.jpeg',
+                'target' => 'images/gallery/the-kafe-bar-counter-seating.jpg',
+                'title' => 'Elevated Bar Counter Nook',
+                'category' => 'Seating',
+                'caption' => 'Cosy counter seating along the pink wall with high barstools, framed art, and warm ambient lights.',
+                'alt_text' => 'Pink counter seating area at The Kafé with three black barstools, miniature greenery pots, framed wall art, and sunburst wall lights',
+                'sort_order' => 6,
+            ],
+        ];
+
+        foreach ($galleryItems as $entry) {
+            if (! is_file(public_path($entry['source']))) {
+                continue;
+            }
+
+            $asset = $imageService->publishFromPublicOriginal($entry['source'], $entry['target']);
+
+            GalleryPhoto::query()->firstOrCreate(
+                ['image_path' => $asset['image_path']],
+                [
+                    'title' => $entry['title'],
+                    'category' => $entry['category'],
+                    'caption' => $entry['caption'],
+                    'alt_text' => $entry['alt_text'],
+                    'width' => $asset['width'],
+                    'height' => $asset['height'],
+                    'sort_order' => $entry['sort_order'],
+                    'is_active' => true,
+                ]
+            );
+        }
     }
 
     /**
@@ -348,8 +455,8 @@ class KafeSeeder extends Seeder
 
     private function foodType(string $name): string
     {
-        if (preg_match('/\b(chicken|sausage)\b/i', $name)) {
-            return 'chicken';
+        if (preg_match('/\b(chicken|sausage|mutton|fish|prawn|shrimp|bacon|ham|pepperoni|non[\s-]?veg)\b/i', $name)) {
+            return 'non_veg';
         }
 
         if (preg_match('/\begg\b/i', $name)) {

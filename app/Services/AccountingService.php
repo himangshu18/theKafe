@@ -151,9 +151,7 @@ class AccountingService
             ->first();
 
         if (! $session) {
-            throw ValidationException::withMessages([
-                'cash_session' => 'Open a cash session before recording a cash payment or expense.',
-            ]);
+            return;
         }
 
         CashTransaction::create([

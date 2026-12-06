@@ -17,7 +17,29 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('booking.store') }}" class="mt-8 space-y-5 rounded-2xl border border-kafe-200 bg-white p-6 shadow-sm">
+    <form
+        method="POST"
+        action="{{ route('booking.store') }}"
+        x-data="{
+            customerPhone: @js(preg_replace('/\D+/', '', (string) old('customer_phone', ''))),
+            phoneTouched: false,
+            phoneSubmitted: false,
+            get isPhoneValid() {
+                return /^[6-9]\d{9}$/.test(this.customerPhone);
+            },
+            normalizePhone() {
+                let digits = String(this.customerPhone || '').replace(/\D+/g, '');
+                if (digits.length > 10 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) {
+                    digits = digits.slice(2);
+                } else if (digits.length > 10 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
+                    digits = digits.slice(1);
+                }
+                this.customerPhone = digits.slice(0, 10);
+            }
+        }"
+        @submit="phoneSubmitted = true; normalizePhone(); if (!isPhoneValid) { $event.preventDefault(); }"
+        class="mt-8 space-y-5 rounded-2xl border border-kafe-200 bg-white p-6 shadow-sm"
+    >
         @csrf
 
         <div>
@@ -27,8 +49,31 @@
 
         <div class="grid gap-5 sm:grid-cols-2">
             <div>
-                <label class="block text-sm font-medium text-kafe-800">Mobile number</label>
-                <input type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required class="mt-1 w-full rounded-lg border-kafe-200 focus:border-kafe-500 focus:ring-kafe-500">
+                <label class="block text-sm font-medium text-kafe-800">Mobile number (India)</label>
+                <div class="mt-1 flex items-center">
+                    <span class="inline-flex h-[42px] items-center rounded-l-lg border border-r-0 border-kafe-200 bg-kafe-50 px-3 text-sm font-semibold text-kafe-700">+91</span>
+                    <input
+                        type="tel"
+                        inputmode="numeric"
+                        name="customer_phone"
+                        x-model="customerPhone"
+                        @input="normalizePhone()"
+                        @blur="phoneTouched = true"
+                        required
+                        minlength="10"
+                        maxlength="10"
+                        pattern="[6-9][0-9]{9}"
+                        title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9"
+                        placeholder="10-digit mobile"
+                        class="w-full rounded-r-lg border-kafe-200 focus:border-kafe-500 focus:ring-kafe-500"
+                    >
+                </div>
+                <p x-show="(phoneTouched || phoneSubmitted) && !isPhoneValid" x-cloak class="mt-1 text-xs font-medium text-red-600">
+                    Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.
+                </p>
+                @error('customer_phone')
+                    <p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>
+                @enderror
             </div>
             <div>
                 <label class="block text-sm font-medium text-kafe-800">Email (optional)</label>

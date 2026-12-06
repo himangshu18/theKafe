@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'is_admin', 'admin_role'])]
+#[Fillable(['name', 'email', 'password', 'is_admin', 'admin_role', 'notification_preferences'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,6 +29,22 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'notification_preferences' => 'array',
+        ];
+    }
+
+    /**
+     * @return array{sound_enabled: bool, sound_volume: float, repeat_interval_seconds: int, browser_notifications_enabled: bool}
+     */
+    public function notificationPreferences(): array
+    {
+        $stored = is_array($this->notification_preferences) ? $this->notification_preferences : [];
+
+        return [
+            'sound_enabled' => (bool) ($stored['sound_enabled'] ?? true),
+            'sound_volume' => (float) ($stored['sound_volume'] ?? 0.85),
+            'repeat_interval_seconds' => (int) ($stored['repeat_interval_seconds'] ?? 8),
+            'browser_notifications_enabled' => (bool) ($stored['browser_notifications_enabled'] ?? false),
         ];
     }
 

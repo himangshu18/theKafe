@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\OrderStatusHistory;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,11 @@ class StaffController extends Controller
     {
         return view('admin.staff.index', [
             'staff' => User::query()->where('is_admin', true)->orderBy('name')->get(),
+            'recentActivity' => OrderStatusHistory::query()
+                ->with(['user', 'order'])
+                ->latest('created_at')
+                ->limit(12)
+                ->get(),
         ]);
     }
 

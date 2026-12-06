@@ -15,7 +15,7 @@ class TodaySpecialController extends Controller
     public function index(): View
     {
         return view('admin.specials.index', [
-            'specials' => TodaySpecial::query()->with('menuItem')->latest()->paginate(20),
+            'specials' => TodaySpecial::query()->with('menuItem.images')->latest()->paginate(20),
         ]);
     }
 

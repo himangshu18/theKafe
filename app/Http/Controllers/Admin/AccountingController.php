@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CashSession;
+use App\Models\CashTransaction;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Order;
@@ -22,29 +23,133 @@ class AccountingController extends Controller
         $validated = $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'section' => ['nullable', 'in:overview,expenses,cash,transactions,reports'],
         ]);
+
+        $activeSection = $validated['section'] ?? 'overview';
         $from = Carbon::parse($validated['from'] ?? now()->startOfMonth()->toDateString())->startOfDay();
         $to = Carbon::parse($validated['to'] ?? now()->toDateString())->endOfDay();
-        $salesCents = OrderPayment::query()
+
+        $periodPayments = OrderPayment::query()
+            ->with('order')
             ->whereBetween('paid_at', [$from, $to])
+            ->latest('paid_at')
+            ->get();
+
+        $periodExpenses = Expense::query()
+            ->with('category')
+            ->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+            ->latest('expense_date')
+            ->get();
+
+        $salesCents = $periodPayments->sum(fn (OrderPayment $payment): int => $accounting->toCents((string) $payment->amount));
+        $expenseCents = $periodExpenses->sum(fn (Expense $expense): int => $accounting->toCents((string) $expense->amount));
+
+        $cashSalesCents = $periodPayments
+            ->where('method', 'cash')
+            ->sum(fn (OrderPayment $payment): int => $accounting->toCents((string) $payment->amount));
+
+        $paymentMethodTotals = [];
+        foreach (['cash', 'upi', 'card', 'other'] as $method) {
+            $methodCents = $periodPayments
+                ->where('method', $method)
+                ->sum(fn (OrderPayment $payment): int => $accounting->toCents((string) $payment->amount));
+            $paymentMethodTotals[$method] = $accounting->formatCents($methodCents);
+        }
+
+        $todaySalesCents = OrderPayment::query()
+            ->whereDate('paid_at', today())
             ->get(['amount'])
             ->sum(fn (OrderPayment $payment): int => $accounting->toCents((string) $payment->amount));
-        $expenseCents = Expense::query()
-            ->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+
+        $monthSalesCents = OrderPayment::query()
+            ->whereBetween('paid_at', [now()->startOfMonth()->startOfDay(), now()->endOfMonth()->endOfDay()])
             ->get(['amount'])
-            ->sum(fn (Expense $expense): int => $accounting->toCents((string) $expense->amount));
+            ->sum(fn (OrderPayment $payment): int => $accounting->toCents((string) $payment->amount));
+
+        $periodOrders = Order::query()
+            ->whereBetween('created_at', [$from, $to])
+            ->where('status', '!=', 'cancelled')
+            ->get(['source', 'total_amount']);
+
+        $websiteOrdersCount = $periodOrders->where('source', 'website')->count();
+        $websiteOrdersCents = $periodOrders->where('source', 'website')->sum(fn (Order $o): int => $accounting->toCents((string) $o->total_amount));
+        $offlineOrdersCount = $periodOrders->where('source', '!=', 'website')->count();
+        $offlineOrdersCents = $periodOrders->where('source', '!=', 'website')->sum(fn (Order $o): int => $accounting->toCents((string) $o->total_amount));
+
+        $cashSession = CashSession::query()
+            ->with(['transactions' => fn ($q) => $q->latest(), 'openedBy'])
+            ->whereNull('closed_at')
+            ->latest('opened_at')
+            ->first();
+
+        $cashSessionInCents = 0;
+        $cashSessionOutCents = 0;
+        $cashSessionExpectedCents = 0;
+        if ($cashSession) {
+            $cashSessionInCents = $cashSession->transactions
+                ->where('type', 'in')
+                ->sum(fn (CashTransaction $tx): int => $accounting->toCents((string) $tx->amount));
+            $cashSessionOutCents = $cashSession->transactions
+                ->where('type', 'out')
+                ->sum(fn (CashTransaction $tx): int => $accounting->toCents((string) $tx->amount));
+            $cashSessionExpectedCents = $accounting->toCents((string) $cashSession->opening_cash) + $cashSessionInCents - $cashSessionOutCents;
+        }
+
+        $closedCashSessions = CashSession::query()
+            ->with(['openedBy', 'closedBy'])
+            ->whereNotNull('closed_at')
+            ->latest('closed_at')
+            ->limit(6)
+            ->get();
+
+        // Build daily sales vs expense report from actual period records
+        $dailyMap = [];
+        foreach ($periodPayments as $payment) {
+            $day = $payment->paid_at->toDateString();
+            $dailyMap[$day] ??= ['sales' => 0, 'expenses' => 0, 'count' => 0];
+            $dailyMap[$day]['sales'] += $accounting->toCents((string) $payment->amount);
+            $dailyMap[$day]['count']++;
+        }
+        foreach ($periodExpenses as $expense) {
+            $day = $expense->expense_date->toDateString();
+            $dailyMap[$day] ??= ['sales' => 0, 'expenses' => 0, 'count' => 0];
+            $dailyMap[$day]['expenses'] += $accounting->toCents((string) $expense->amount);
+        }
+        krsort($dailyMap);
+        $dailyReport = collect($dailyMap)->map(fn (array $row, string $day): array => [
+            'date' => $day,
+            'count' => $row['count'],
+            'sales' => $accounting->formatCents($row['sales']),
+            'expenses' => $accounting->formatCents($row['expenses']),
+            'net' => $accounting->formatCents($row['sales'] - $row['expenses']),
+        ])->values();
 
         return view('admin.accounting.index', [
+            'activeSection' => $activeSection,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'salesTotal' => $accounting->formatCents($salesCents),
             'expenseTotal' => $accounting->formatCents($expenseCents),
             'netTotal' => $accounting->formatCents($salesCents - $expenseCents),
-            'payments' => OrderPayment::query()->with('order')->whereBetween('paid_at', [$from, $to])->latest('paid_at')->limit(50)->get(),
-            'expenses' => Expense::query()->with('category')->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])->latest('expense_date')->limit(50)->get(),
+            'cashSalesTotal' => $accounting->formatCents($cashSalesCents),
+            'todaySalesTotal' => $accounting->formatCents($todaySalesCents),
+            'monthSalesTotal' => $accounting->formatCents($monthSalesCents),
+            'paymentMethodTotals' => $paymentMethodTotals,
+            'websiteOrdersCount' => $websiteOrdersCount,
+            'websiteOrdersTotal' => $accounting->formatCents($websiteOrdersCents),
+            'offlineOrdersCount' => $offlineOrdersCount,
+            'offlineOrdersTotal' => $accounting->formatCents($offlineOrdersCents),
+            'payments' => $periodPayments->take(50),
+            'expenses' => $periodExpenses->take(50),
             'categories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(),
-            'cashSession' => CashSession::query()->whereNull('closed_at')->latest('opened_at')->first(),
-            'unpaidOrders' => Order::query()->with('payments')->whereIn('payment_status', ['unpaid', 'partial'])->latest()->limit(50)->get(),
+            'cashSession' => $cashSession,
+            'cashSessionIn' => $accounting->formatCents($cashSessionInCents),
+            'cashSessionOut' => $accounting->formatCents($cashSessionOutCents),
+            'cashSessionExpected' => $accounting->formatCents($cashSessionExpectedCents),
+            'closedCashSessions' => $closedCashSessions,
+            'unpaidOrders' => Order::query()->with('payments')->where('status', '!=', 'cancelled')->whereIn('payment_status', ['unpaid', 'partial'])->latest()->limit(50)->get(),
+            'dailyReport' => $dailyReport,
         ]);
     }
 

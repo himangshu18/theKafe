@@ -12,7 +12,7 @@
                 'id' => $item->id,
                 'name' => $item->name,
                 'description' => $item->description,
-                'food_type' => $item->food_type,
+                'food_type' => \App\Models\MenuItem::normalizeFoodType($item->food_type),
                 'price' => (string) $item->price,
                 'discounted_price' => $item->discounted_price,
                 'special_title' => $item->special_title,
@@ -42,6 +42,7 @@
             'name' => $combo->name,
             'description' => $combo->description,
             'price' => (string) $combo->price,
+            'food_classification' => $combo->foodTypeSummary()['classification'],
             'groups' => $combo->groups->map(fn ($group) => [
                 'id' => $group->id,
                 'name' => $group->name,
@@ -51,6 +52,7 @@
                 'items' => $group->eligibleItems->where('is_available', true)->map(fn ($item) => [
                     'id' => $item->id,
                     'name' => $item->name,
+                    'food_type' => \App\Models\MenuItem::normalizeFoodType($item->food_type),
                     'price_adjustment' => (string) $item->pivot->price_adjustment,
                 ])->values(),
             ])->values(),
@@ -58,9 +60,17 @@
     )"
     class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"
 >
-    <div class="mb-10">
-        <h1 class="section-title">Order for pickup</h1>
-        <p class="mt-2 text-kafe-700">Choose your items, customize your order, and submit it to the café.</p>
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="section-title">Order for pickup</h1>
+            <p class="mt-2 text-kafe-700">Choose your items, customize your order, and submit it to the café.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="foodFilter = ''" class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition" :class="foodFilter === '' ? 'border-kafe-800 bg-kafe-800 text-white' : 'border-kafe-200 bg-white text-kafe-700 hover:bg-kafe-50'">All</button>
+            <button type="button" @click="foodFilter = 'veg'" class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition" :class="foodFilter === 'veg' ? 'border-[#15803D] bg-[#DCFCE7] text-[#15803D] ring-2 ring-[#15803D]/20' : 'border-[#15803D]/25 bg-[#DCFCE7]/60 text-[#15803D] hover:bg-[#DCFCE7]'">VEG</button>
+            <button type="button" @click="foodFilter = 'non_veg'" class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition" :class="foodFilter === 'non_veg' ? 'border-[#B91C1C] bg-[#FEE2E2] text-[#B91C1C] ring-2 ring-[#B91C1C]/20' : 'border-[#B91C1C]/25 bg-[#FEE2E2]/60 text-[#B91C1C] hover:bg-[#FEE2E2]'">NON-VEG</button>
+            <button type="button" @click="foodFilter = 'egg'" class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition" :class="foodFilter === 'egg' ? 'border-[#B45309] bg-[#FEF3C7] text-[#B45309] ring-2 ring-[#B45309]/20' : 'border-[#B45309]/25 bg-[#FEF3C7]/60 text-[#B45309] hover:bg-[#FEF3C7]'">EGG</button>
+        </div>
     </div>
 
     @if ($errors->any())
@@ -76,16 +86,22 @@
     <div class="grid gap-10 lg:grid-cols-3">
         <div class="space-y-10 lg:col-span-2">
             <template x-for="category in categories" :key="category.id">
-                <section>
+                <section x-show="!foodFilter || category.items.some(i => i.food_type === foodFilter)">
                     <h2 class="font-display text-2xl font-semibold text-kafe-900" x-text="category.name"></h2>
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
                         <template x-for="item in category.items" :key="item.id">
-                            <article x-data="{ variationId: null, addonIds: [] }" class="flex flex-col rounded-2xl border border-kafe-100 bg-white p-4 shadow-sm">
+                            <article x-show="!foodFilter || item.food_type === foodFilter" x-data="{ variationId: null, addonIds: [] }" class="flex flex-col rounded-2xl border border-kafe-100 bg-white p-4 shadow-sm">
                                 <template x-if="item.image">
-                                    <img :src="item.image" :alt="item.name" class="mb-3 h-36 w-full rounded-xl object-cover">
+                                    <img :src="item.image" :alt="item.name" loading="lazy" decoding="async" width="400" height="240" class="mb-3 h-36 w-full rounded-xl object-cover">
                                 </template>
-                                <h3 class="font-semibold text-kafe-950" x-text="item.name"></h3>
-                                <span class="mt-1 inline-flex w-fit rounded-full bg-kafe-50 px-2 py-1 text-xs text-kafe-700" x-text="item.food_type === 'veg' ? 'Vegetarian' : item.food_type === 'egg' ? 'Contains egg' : 'Chicken'"></span>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="font-semibold text-kafe-950" x-text="item.name"></h3>
+                                    <div class="flex-shrink-0">
+                                        <x-food-type-badge type="veg" size="xs" x-show="item.food_type === 'veg'" />
+                                        <x-food-type-badge type="non_veg" size="xs" x-show="item.food_type === 'non_veg'" />
+                                        <x-food-type-badge type="egg" size="xs" x-show="item.food_type === 'egg'" />
+                                    </div>
+                                </div>
                                 <span x-show="item.special_title" class="mt-1 inline-flex w-fit rounded-full bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700" x-text="item.special_title"></span>
                                 <p class="mt-1 flex-1 text-sm text-kafe-600" x-text="item.description || ''"></p>
 
@@ -133,8 +149,16 @@
                 <h2 class="font-display text-2xl font-semibold text-kafe-900">Combos & meals</h2>
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                     <template x-for="combo in combos" :key="combo.id">
-                        <article x-data="comboBuilder(combo.groups)" class="rounded-2xl border border-kafe-100 bg-white p-4 shadow-sm">
-                            <h3 class="font-semibold text-kafe-950" x-text="combo.name"></h3>
+                        <article x-show="!foodFilter || combo.food_classification === foodFilter || (combo.food_classification === 'mixed' && combo.groups.some(g => g.items.some(i => i.food_type === foodFilter)))" x-data="comboBuilder(combo.groups)" class="rounded-2xl border border-kafe-100 bg-white p-4 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="font-semibold text-kafe-950" x-text="combo.name"></h3>
+                                <div x-show="combo.food_classification" class="flex-shrink-0">
+                                    <x-food-type-badge type="veg" size="xs" x-show="combo.food_classification === 'veg'" />
+                                    <x-food-type-badge type="non_veg" size="xs" x-show="combo.food_classification === 'non_veg'" />
+                                    <x-food-type-badge type="egg" size="xs" x-show="combo.food_classification === 'egg'" />
+                                    <x-food-type-badge type="mixed" size="xs" x-show="combo.food_classification === 'mixed'" />
+                                </div>
+                            </div>
                             <p class="mt-1 text-sm text-kafe-600" x-text="combo.description || ''"></p>
                             <template x-for="group in combo.groups" :key="group.id">
                                 <fieldset class="mt-3">
@@ -144,10 +168,17 @@
                                         <span x-show="group.included_quantity > 1" class="text-kafe-500" x-text="` · includes ${group.included_quantity} of each choice`"></span>
                                     </legend>
                                     <template x-for="item in group.items" :key="item.id">
-                                        <label class="mt-1 flex items-center gap-2 text-sm text-kafe-700">
-                                            <input type="checkbox" x-model.number="selected[group.id]" :value="item.id" class="rounded border-kafe-300 text-kafe-700">
-                                            <span x-text="item.name"></span>
-                                            <span x-show="Number(item.price_adjustment) !== 0" class="text-xs text-kafe-500" x-text="`(${item.price_adjustment > 0 ? '+' : ''}{{ config('kafe.currency') }}${Number(item.price_adjustment).toFixed(2)})`"></span>
+                                        <label class="mt-1.5 flex items-center justify-between gap-2 text-sm text-kafe-700">
+                                            <span class="flex items-center gap-2">
+                                                <input type="checkbox" x-model.number="selected[group.id]" :value="item.id" class="rounded border-kafe-300 text-kafe-700">
+                                                <span x-text="item.name"></span>
+                                                <span x-show="Number(item.price_adjustment) !== 0" class="text-xs text-kafe-500" x-text="`(${item.price_adjustment > 0 ? '+' : ''}{{ config('kafe.currency') }}${Number(item.price_adjustment).toFixed(2)})`"></span>
+                                            </span>
+                                            <span class="flex-shrink-0">
+                                                <x-food-type-badge type="veg" size="xs" :showIcon="false" x-show="item.food_type === 'veg'" />
+                                                <x-food-type-badge type="non_veg" size="xs" :showIcon="false" x-show="item.food_type === 'non_veg'" />
+                                                <x-food-type-badge type="egg" size="xs" :showIcon="false" x-show="item.food_type === 'egg'" />
+                                            </span>
                                         </label>
                                     </template>
                                 </fieldset>
@@ -205,8 +236,32 @@
                         <input id="customer_name" type="text" name="customer_name" value="{{ old('customer_name') }}" required maxlength="120" class="mt-1 w-full rounded-lg border-kafe-200 focus:border-kafe-500 focus:ring-kafe-500">
                     </div>
                     <div>
-                        <label for="customer_phone" class="block text-sm font-medium text-kafe-800">Mobile number</label>
-                        <input id="customer_phone" type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required maxlength="20" class="mt-1 w-full rounded-lg border-kafe-200 focus:border-kafe-500 focus:ring-kafe-500" placeholder="10-digit mobile">
+                        <label for="customer_phone" class="block text-sm font-medium text-kafe-800">Mobile number (India)</label>
+                        <div class="relative mt-1 flex items-center">
+                            <span class="inline-flex h-[42px] items-center rounded-l-lg border border-r-0 border-kafe-200 bg-kafe-50 px-3 text-sm font-semibold text-kafe-700">+91</span>
+                            <input
+                                id="customer_phone"
+                                type="tel"
+                                inputmode="numeric"
+                                name="customer_phone"
+                                x-model="customerPhone"
+                                @input="normalizePhone()"
+                                @blur="phoneTouched = true"
+                                required
+                                minlength="10"
+                                maxlength="10"
+                                pattern="[6-9][0-9]{9}"
+                                title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9"
+                                class="w-full rounded-r-lg border-kafe-200 focus:border-kafe-500 focus:ring-kafe-500"
+                                placeholder="10-digit mobile (e.g. 9876543210)"
+                            >
+                        </div>
+                        <p x-show="(phoneTouched || phoneSubmitted) && !isPhoneValid" x-cloak class="mt-1 text-xs font-medium text-red-600">
+                            Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.
+                        </p>
+                        @error('customer_phone')
+                            <p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div>
                         <label for="customer_note" class="block text-sm font-medium text-kafe-800">Note (optional)</label>
@@ -229,7 +284,23 @@ function orderCart(categories, combos) {
     return {
         categories,
         combos,
+        foodFilter: '',
         cart: [],
+        customerPhone: @js(preg_replace('/\D+/', '', (string) old('customer_phone', ''))),
+        phoneTouched: false,
+        phoneSubmitted: false,
+        get isPhoneValid() {
+            return /^[6-9]\d{9}$/.test(this.customerPhone);
+        },
+        normalizePhone() {
+            let digits = String(this.customerPhone || '').replace(/\D+/g, '');
+            if (digits.length > 10 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) {
+                digits = digits.slice(2);
+            } else if (digits.length > 10 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
+                digits = digits.slice(1);
+            }
+            this.customerPhone = digits.slice(0, 10);
+        },
         get total() {
             return this.cart.reduce((sum, line) => sum + line.price * line.qty, 0);
         },
@@ -298,7 +369,9 @@ function orderCart(categories, combos) {
             if (line.qty <= 0) this.cart = this.cart.filter(candidate => candidate.key !== key);
         },
         prepareForm(event) {
-            if (this.cart.length === 0) {
+            this.phoneSubmitted = true;
+            this.normalizePhone();
+            if (this.cart.length === 0 || !this.isPhoneValid) {
                 event.preventDefault();
                 return;
             }

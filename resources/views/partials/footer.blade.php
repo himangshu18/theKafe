@@ -17,7 +17,7 @@
             <h4 class="text-sm font-semibold text-white">Quick Links</h4>
             <ul class="mt-4 space-y-2 text-[13px] text-white/80">
                 <li><a href="{{ route('home') }}" class="hover:text-white">Home</a></li>
-                <li><a href="{{ route('home') }}#about" class="hover:text-white">About</a></li>
+                <li><a href="{{ route('about') }}" class="hover:text-white">About</a></li>
                 <li><a href="{{ route('order.index') }}" class="hover:text-white">Menu</a></li>
                 <li><a href="{{ route('home') }}#gallery" class="hover:text-white">Gallery</a></li>
                 <li><a href="{{ route('home') }}#contact" class="hover:text-white">Contact</a></li>

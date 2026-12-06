@@ -52,7 +52,7 @@ class OrderStatusService
             }
 
             $lockedOrder->update($updates);
-            $lockedOrder->statusHistory()->create([
+            $history = $lockedOrder->statusHistory()->create([
                 'old_status' => $oldStatus,
                 'new_status' => $status,
                 'changed_by' => $actor->id,
@@ -64,7 +64,8 @@ class OrderStatusService
                 $lockedOrder,
                 $notificationType,
                 $status === 'cancelled' ? 'Order cancelled' : 'Order status updated',
-                sprintf('Order %s is now %s.', $lockedOrder->public_ref, str_replace('_', ' ', $status))
+                sprintf('Order %s is now %s.', $lockedOrder->public_ref, str_replace('_', ' ', $status)),
+                sprintf('order_status:%d:%d', $lockedOrder->id, $history->id)
             );
 
             return $lockedOrder;

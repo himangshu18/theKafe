@@ -24,7 +24,15 @@
             @foreach($order->items as $item)
                 <li class="flex justify-between gap-4 text-sm">
                     <div>
-                        <p class="font-medium text-kafe-900">{{ $item->quantity }} × {{ $item->item_name }}</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="font-medium text-kafe-900">{{ $item->quantity }} × {{ $item->item_name }}</p>
+                            @php
+                                $itemFoodType = $item->menuItem?->food_type ?? ($item->combo ? ($item->combo->foodTypeSummary()['classification'] ?? null) : null);
+                            @endphp
+                            @if($itemFoodType)
+                                <x-food-type-badge :type="$itemFoodType" size="xs" />
+                            @endif
+                        </div>
                         @if($item->variation_name)
                             <p class="text-kafe-600">{{ $item->variation_name }}</p>
                         @endif

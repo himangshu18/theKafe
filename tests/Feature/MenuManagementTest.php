@@ -26,7 +26,7 @@ class MenuManagementTest extends TestCase
                 'menu_category_id' => $category->id,
                 'name' => 'Chicken Momo',
                 'price' => '89.50',
-                'food_type' => 'chicken',
+                'food_type' => 'non_veg',
                 'is_available' => '1',
             ])
             ->assertRedirect()
@@ -36,7 +36,7 @@ class MenuManagementTest extends TestCase
             'menu_category_id' => $category->id,
             'name' => 'Chicken Momo',
             'price' => '89.50',
-            'food_type' => 'chicken',
+            'food_type' => 'non_veg',
             'is_available' => true,
         ]);
     }

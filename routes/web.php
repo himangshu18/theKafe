@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AccountingController;
 use App\Http\Controllers\Admin\BookingController as AdminBookingController;
 use App\Http\Controllers\Admin\ComboController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GalleryPhotoController;
 use App\Http\Controllers\Admin\MenuCategoryController;
 use App\Http\Controllers\Admin\MenuCustomizationController;
 use App\Http\Controllers\Admin\MenuItemController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/about', [HomeController::class, 'about'])->name('about');
 
 Route::get('/order', [OrderController::class, 'index'])->name('order.index');
 Route::post('/order', [OrderController::class, 'store'])->name('order.store');
@@ -40,6 +42,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/poll', [NotificationController::class, 'poll'])->name('notifications.poll');
+    Route::get('/notifications/stream', [NotificationController::class, 'stream'])->name('notifications.stream');
+    Route::patch('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences');
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::patch('/notifications/{notification}/acknowledge', [NotificationController::class, 'acknowledge'])->name('notifications.acknowledge');
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
     Route::middleware('admin-role:owner,manager')->group(function () {
@@ -75,6 +81,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/specials/{todaySpecial}/edit', [TodaySpecialController::class, 'edit'])->name('specials.edit');
         Route::put('/specials/{todaySpecial}', [TodaySpecialController::class, 'update'])->name('specials.update');
         Route::delete('/specials/{todaySpecial}', [TodaySpecialController::class, 'destroy'])->name('specials.destroy');
+
+        Route::get('/gallery', [GalleryPhotoController::class, 'index'])->name('gallery.index');
+        Route::post('/gallery', [GalleryPhotoController::class, 'store'])->name('gallery.store');
+        Route::patch('/gallery/reorder', [GalleryPhotoController::class, 'reorder'])->name('gallery.reorder');
+        Route::put('/gallery/{galleryPhoto}', [GalleryPhotoController::class, 'update'])->name('gallery.update');
+        Route::patch('/gallery/{galleryPhoto}/toggle', [GalleryPhotoController::class, 'toggle'])->name('gallery.toggle');
+        Route::delete('/gallery/{galleryPhoto}', [GalleryPhotoController::class, 'destroy'])->name('gallery.destroy');
     });
 
     Route::middleware('admin-role:owner')->group(function () {

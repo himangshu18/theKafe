@@ -45,7 +45,7 @@ class KafeSeederTest extends TestCase
         ]);
         $this->assertDatabaseHas('menu_items', [
             'name' => 'Chicken Nuggets (5 pcs)',
-            'food_type' => 'chicken',
+            'food_type' => 'non_veg',
         ]);
         $this->assertDatabaseHas('combos', [
             'slug' => 'meal-for-two',

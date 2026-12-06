@@ -80,7 +80,7 @@ class OrderController extends Controller
     public function confirmation(Order $order): View
     {
         return view('order.confirmation', [
-            'order' => $order->load(['items.menuItem', 'items.variation', 'items.combo']),
+            'order' => $order->load(['items.menuItem', 'items.variation', 'items.combo.groups.eligibleItems']),
         ]);
     }
 }

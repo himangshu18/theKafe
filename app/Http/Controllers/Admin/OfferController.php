@@ -23,7 +23,7 @@ class OfferController extends Controller
     {
         return view('admin.offers.form', [
             'offer' => new Offer,
-            'menuItems' => MenuItem::query()->orderBy('name')->get(),
+            'menuItems' => MenuItem::query()->with('category')->orderBy('name')->get(),
         ]);
     }
 
@@ -31,7 +31,7 @@ class OfferController extends Controller
     {
         return view('admin.offers.form', [
             'offer' => $offer->load('menuItems'),
-            'menuItems' => MenuItem::query()->orderBy('name')->get(),
+            'menuItems' => MenuItem::query()->with('category')->orderBy('name')->get(),
         ]);
     }
 

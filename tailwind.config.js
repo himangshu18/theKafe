@@ -13,6 +13,7 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['DM Sans', ...defaultTheme.fontFamily.sans],
+                jakarta: ['Plus Jakarta Sans', 'Inter', ...defaultTheme.fontFamily.sans],
                 display: ['Playfair Display', ...defaultTheme.fontFamily.serif],
             },
             colors: {
@@ -28,6 +29,20 @@ export default {
                     800: '#a01558',
                     900: '#831447',
                     950: '#50072a',
+                },
+                admin: {
+                    sidebar: '#85134B',
+                    'sidebar-active': '#A9165F',
+                    accent: '#E83287',
+                    'accent-soft': '#F6A9CA',
+                    bg: '#FFF5F8',
+                    card: '#FFFFFF',
+                    ink: '#24212A',
+                    muted: '#77717A',
+                    border: '#F1E3EA',
+                    success: '#198754',
+                    warning: '#E9A23B',
+                    danger: '#DC3545',
                 },
             },
         },

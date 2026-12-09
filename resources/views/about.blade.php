@@ -51,7 +51,7 @@
                     </div>
                 </div>
 
-                <div class="absolute -bottom-5 -left-3 z-20 hidden h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-white shadow-xl sm:flex">
+                <div class="absolute -left-5 -top-5 z-20 hidden h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-white shadow-xl sm:flex">
                     <img src="{{ asset('images/logo-pink.png') }}" alt="The Kafé emblem" width="96" height="96" class="h-full w-full rounded-full object-cover">
                 </div>
             </div>

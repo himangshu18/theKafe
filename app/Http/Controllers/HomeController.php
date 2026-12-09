@@ -28,9 +28,9 @@ class HomeController extends Controller
             ->get();
 
         $heroVisual = $imageService->resolvePictureData(
-            is_file(public_path('images/gallery/the-kafe-storefront-night.jpg'))
-                ? 'images/gallery/the-kafe-storefront-night.jpg'
-                : 'images/cafe-1.jpeg'
+            is_file(public_path('images/gallery/the-kafe-bar-counter-seating.jpg'))
+                ? 'images/gallery/the-kafe-bar-counter-seating.jpg'
+                : 'images/cafe-22.jpeg'
         );
 
         $aboutNeonVisual = $imageService->resolvePictureData(
@@ -39,25 +39,46 @@ class HomeController extends Controller
                 : 'images/cafe-111.jpeg'
         );
 
-        $aboutTableVisual = $imageService->resolvePictureData(
-            is_file(public_path('images/gallery/the-kafe-floral-window-table.jpg'))
-                ? 'images/gallery/the-kafe-floral-window-table.jpg'
-                : 'images/cafe-333.jpeg'
-        );
-
-        $celebrationVisual = $imageService->resolvePictureData(
+        $aboutDecorVisual = $imageService->resolvePictureData(
             is_file(public_path('images/gallery/the-kafe-pink-wall-bougainvillea.jpg'))
                 ? 'images/gallery/the-kafe-pink-wall-bougainvillea.jpg'
                 : 'images/cafe-444.jpeg'
         );
 
+        $celebrationCupcake = $imageService->resolvePictureData(
+            Storage::disk('public')->exists('menu/cupcake.jpg')
+                ? 'menu/cupcake.jpg'
+                : (is_file(public_path('images/gallery/the-kafe-pink-wall-bougainvillea.jpg'))
+                    ? 'images/gallery/the-kafe-pink-wall-bougainvillea.jpg'
+                    : 'images/cafe-444.jpeg')
+        );
+
+        $preferredMoodPaths = [
+            'images/gallery/the-kafe-pink-seating-interior.jpg',
+            'images/gallery/the-kafe-floral-window-table.jpg',
+            'images/gallery/the-kafe-pink-wall-bougainvillea.jpg',
+            'images/gallery/the-kafe-storefront-night.jpg',
+        ];
+        $moodByPath = $galleryPhotos->keyBy('image_path');
+        $moodPhotos = collect($preferredMoodPaths)
+            ->map(fn (string $path) => $moodByPath->get($path))
+            ->filter()
+            ->values();
+        if ($moodPhotos->count() < 4) {
+            $existingIds = $moodPhotos->pluck('id')->all();
+            $moodPhotos = $moodPhotos->concat(
+                $galleryPhotos->reject(fn (GalleryPhoto $photo): bool => in_array($photo->id, $existingIds, true))
+            )->take(4)->values();
+        }
+
         return view('home', compact(
             'featuredItems',
             'galleryPhotos',
+            'moodPhotos',
             'heroVisual',
             'aboutNeonVisual',
-            'aboutTableVisual',
-            'celebrationVisual',
+            'aboutDecorVisual',
+            'celebrationCupcake',
         ));
     }
 

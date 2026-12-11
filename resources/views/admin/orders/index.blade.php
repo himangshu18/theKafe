@@ -20,13 +20,25 @@
     x-data="{
         liveBanner: false,
         liveMessage: '',
+        activeStatus: @js($activeStatus),
+        statusCounts: @js($statusCounts),
+        totalOrdersCount: @js($totalOrdersCount),
         copiedRef: null,
         cancelModalOpen: false,
         cancelOrderUrl: '',
         cancelOrderRef: '',
         cancelNote: '',
+        cancelError: null,
         cancelCallback: null,
         cancelling: false,
+        countFor(status) {
+            return status === '' ? this.totalOrdersCount : Number(this.statusCounts[status] || 0);
+        },
+        syncOrderStatus({ previousStatus, status }) {
+            if (previousStatus === status) return;
+            this.statusCounts[previousStatus] = Math.max(0, Number(this.statusCounts[previousStatus] || 0) - 1);
+            this.statusCounts[status] = Number(this.statusCounts[status] || 0) + 1;
+        },
         copyRef(ref) {
             if (!ref) return;
             navigator.clipboard?.writeText(ref).then(() => {
@@ -40,6 +52,7 @@
             this.cancelOrderUrl = url;
             this.cancelOrderRef = ref;
             this.cancelNote = '';
+            this.cancelError = null;
             this.cancelCallback = onCancelled;
             this.cancelModalOpen = true;
         },
@@ -61,20 +74,24 @@
                         note: this.cancelNote || null,
                     }),
                 });
-                if (response.ok) {
-                    const data = await response.json();
-                    if (typeof this.cancelCallback === 'function') {
-                        this.cancelCallback(data);
-                    }
-                    this.cancelModalOpen = false;
+                if (!response.ok) {
+                    this.cancelError = 'Could not cancel this order. Please try again.';
+                    return;
                 }
+                const data = await response.json();
+                if (typeof this.cancelCallback === 'function') {
+                    this.cancelCallback(data);
+                }
+                this.cancelModalOpen = false;
             } catch (error) {
                 console.error('Order cancellation failed.', error);
+                this.cancelError = 'Network error while cancelling this order. Please try again.';
             } finally {
                 this.cancelling = false;
             }
         }
     }"
+    @kafe:order-status-changed.window="syncOrderStatus($event.detail)"
     @kafe:new-notifications.window="
         const hasOrderEvent = $event.detail.some(n => n.type === 'new_order' || n.type.startsWith('order_'));
         if (hasOrderEvent) {
@@ -120,7 +137,7 @@
                         <span class="h-2 w-2 animate-pulse rounded-full bg-[#E91E63]"></span>
                     @endif
                 </div>
-                <p class="mt-1 text-xl font-extrabold text-[#24212A]">{{ $tab['count'] }}</p>
+                <p class="mt-1 text-xl font-extrabold text-[#24212A]" x-text="countFor(@js($key))">{{ $tab['count'] }}</p>
             </a>
         @endforeach
     </section>
@@ -173,6 +190,10 @@
             @endphp
 
             <article
+                x-show="!activeStatus || status === activeStatus"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-1"
                 x-data="{
                     status: @js($order->status),
                     nextStatuses: @js($order->next_statuses ?? []),
@@ -220,6 +241,14 @@
                         };
                         return labels[target] || target;
                     },
+                    applyStatus(data) {
+                        const previousStatus = this.status;
+                        this.status = data.status;
+                        this.nextStatuses = data.next_statuses || [];
+                        window.dispatchEvent(new CustomEvent('kafe:order-status-changed', {
+                            detail: { previousStatus, status: this.status },
+                        }));
+                    },
                     async changeStatus(targetStatus) {
                         if (this.loadingStatus) return;
                         this.loadingStatus = targetStatus;
@@ -241,8 +270,7 @@
                                 return;
                             }
                             const data = await response.json();
-                            this.status = data.status;
-                            this.nextStatuses = data.next_statuses || [];
+                            this.applyStatus(data);
                         } catch (err) {
                             this.statusError = 'Network error while updating status.';
                         } finally {
@@ -508,7 +536,7 @@
                         <template x-if="nextStatuses.includes('cancelled')">
                             <button
                                 type="button"
-                                @click="openCancelModal(@js(route('admin.orders.status', $order)), @js($orderRef), (data) => { status = data.status; nextStatuses = data.next_statuses || []; })"
+                                @click="openCancelModal(@js(route('admin.orders.status', $order)), @js($orderRef), (data) => applyStatus(data))"
                                 :disabled="loadingStatus !== null"
                                 class="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[#FCA5A5] bg-white px-3.5 text-[12px] font-bold text-[#DC2626] transition hover:bg-red-50 disabled:opacity-60"
                             >
@@ -546,6 +574,7 @@
             <p class="text-sm text-[#77717A]">
                 Are you sure you want to cancel order <span class="font-bold text-[#24212A]" x-text="'#' + cancelOrderRef"></span>? This action will notify staff and record the reason.
             </p>
+            <p x-cloak x-show="cancelError" x-text="cancelError" role="alert" class="text-sm font-semibold text-[#DC2626]"></p>
             <div>
                 <label class="admin-label">Cancellation Reason (optional)</label>
                 <textarea

@@ -34,7 +34,7 @@ class OrderController extends Controller
             ->all();
 
         $orders = Order::query()
-            ->with(['items.menuItem.images', 'items.combo.groups.eligibleItems', 'statusHistory', 'payments'])
+            ->with(['items.menuItem.images', 'items.combo.groups.eligibleItems'])
             ->when($activeStatus, fn ($query, $status) => $query->where('status', $status))
             ->when($activeOrderType, fn ($query, $type) => $query->where('order_type', $type))
             ->when($search !== '', function ($query) use ($search): void {
